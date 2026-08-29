@@ -2,19 +2,19 @@
 
 Full-stack TypeScript SaaS for automated UX feedback. Clients onboard a web project URL; an AI agent browses the site and returns structured UX findings.
 
-## Architecture (Phase 1 — local)
+## Architecture
 
 | Package | Role |
 |---------|------|
 | `apps/web` | Next.js (App Router) — UI, auth, onboarding, API, job enqueue |
 | `apps/worker` | Node.js worker — BullMQ consumer, Playwright + Stagehand evaluation |
 | `packages/database` | Shared Prisma schema, client, and domain TypeScript types |
-| `infra/` | Terraform AWS foundation (VPC + ECS/Fargate placeholders) |
-| PostgreSQL | Primary data store (Prisma) |
-| Redis | BullMQ job queue |
-| MinIO | S3-compatible object store for audit artifacts (screenshots) |
+| `infra/` | Terraform AWS deployment (VPC, ECR, RDS, Redis, S3, ALB, ECS/Fargate) |
+| PostgreSQL | Primary data store (Prisma) — local Compose or RDS |
+| Redis | BullMQ job queue — local Compose or ElastiCache |
+| MinIO / S3 | Object store for audit artifacts (screenshots) |
 
-Phase 2 will add AWS deployment via Terraform under `infra/` (ECS/Fargate).
+Local development uses Docker Compose. Staging/production deploys via Terraform under `infra/`.
 
 ## Prerequisites
 
@@ -234,19 +234,23 @@ job id equals `runId` so a run is always traceable back to its job.
 6. **Step 6 (done):** Core intelligence engine — MinIO artifacts, per-finding schema,
    Stagehand `observe()` / `extract()` heuristic pipeline, triage dashboard
 7. **Step 7 (done):** Vitest across the monorepo and a GitHub Actions CI pipeline
-8. **Step 8 (next):** Auth.js sessions and per-tenant query scoping, replacing the
-   `DEMO_CLIENT_EMAIL` bypass
+8. **Step 8 (done):** Auth.js sessions and per-tenant query scoping
+9. **Step 9 (done):** Pre-flight cleanup, prompt hardening, CAPTCHA/`FAILED_AT_BLOCKER` degradation
+10. **Step 10 (done):** AWS Terraform deployment — ECR, RDS, ElastiCache, S3, ALB, ECS task defs, image workflow
 
-## AWS / Terraform (Step 5)
+## AWS / Terraform (Step 10)
 
 ```bash
 cd infra
 cp terraform.tfvars.example terraform.tfvars
 terraform init
 terraform plan
+# terraform apply
 ```
 
-See [`infra/README.md`](infra/README.md) for module layout and Phase 2 follow-ons (ECR, ALB, RDS, ElastiCache).
+See [`infra/README.md`](infra/README.md) for the full module layout, image push,
+migration `run-task`, and scale-up steps. CI image builds live in
+[`.github/workflows/deploy-images.yml`](.github/workflows/deploy-images.yml).
 
 ## License
 

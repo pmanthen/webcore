@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/.git
+**/.github
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+infra/.terraform
+**/*.tfstate*
+**/.stagehand-cache
+**/README.md
+**/.DS_Store
+apps/worker/dev

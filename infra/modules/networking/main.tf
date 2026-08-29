@@ -1,3 +1,4 @@
+# Update networking to use a single NAT gateway when enabled (cost control).
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
 
@@ -72,26 +73,26 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Optional NAT — disabled by default to keep the scaffold cheap.
+# Single NAT gateway when enabled — cheaper than one-per-AZ for staging.
 resource "aws_eip" "nat" {
-  count  = var.enable_nat_gateway ? local.az_count : 0
+  count  = var.enable_nat_gateway ? 1 : 0
   domain = "vpc"
 
   tags = {
-    Name = "${local.name_prefix}-nat-eip-${count.index + 1}"
+    Name = "${local.name_prefix}-nat-eip"
   }
 
   depends_on = [aws_internet_gateway.main]
 }
 
 resource "aws_nat_gateway" "main" {
-  count = var.enable_nat_gateway ? local.az_count : 0
+  count = var.enable_nat_gateway ? 1 : 0
 
-  allocation_id = aws_eip.nat[count.index].id
-  subnet_id     = aws_subnet.public[count.index].id
+  allocation_id = aws_eip.nat[0].id
+  subnet_id     = aws_subnet.public[0].id
 
   tags = {
-    Name = "${local.name_prefix}-nat-${count.index + 1}"
+    Name = "${local.name_prefix}-nat"
   }
 
   depends_on = [aws_internet_gateway.main]
@@ -106,7 +107,7 @@ resource "aws_route_table" "private" {
     for_each = var.enable_nat_gateway ? [1] : []
     content {
       cidr_block     = "0.0.0.0/0"
-      nat_gateway_id = aws_nat_gateway.main[count.index].id
+      nat_gateway_id = aws_nat_gateway.main[0].id
     }
   }
 

@@ -1,0 +1,101 @@
+name: Deploy images
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Terraform environment name matching ECR repo prefix (e.g. staging)
+        required: true
+        default: staging
+      image_tag:
+        description: Image tag to push
+        required: true
+        default: latest
+      deploy_ecs:
+        description: Force a new ECS deployment after push
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-images-${{ github.ref }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    name: Build and push web + worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      PROJECT_NAME: ${{ vars.PROJECT_NAME || 'ux-eval' }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        if: ${{ secrets.AWS_ROLE_ARN != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure AWS credentials (access keys)
+        if: ${{ secrets.AWS_ROLE_ARN == '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Resolve repository URIs
+        id: repos
+        run: |
+          ACCOUNT="${{ steps.ecr.outputs.registry }}"
+          PREFIX="${PROJECT_NAME}-${ENVIRONMENT}"
+          echo "web=${ACCOUNT}/${PREFIX}-web" >> "$GITHUB_OUTPUT"
+          echo "worker=${ACCOUNT}/${PREFIX}-worker" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.repos.outputs.web }}:${{ env.IMAGE_TAG }}
+            ${{ steps.repos.outputs.web }}:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Build and push worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.repos.outputs.worker }}:${{ env.IMAGE_TAG }}
+            ${{ steps.repos.outputs.worker }}:latest
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+
+      - name: Force ECS redeploy
+        if: ${{ inputs.deploy_ecs }}
+        run: |
+          CLUSTER="${PROJECT_NAME}-${ENVIRONMENT}-cluster"
+          aws ecs update-service --cluster "$CLUSTER" --service "${PROJECT_NAME}-${ENVIRONMENT}-web" --force-new-deployment
+          aws ecs update-service --cluster "$CLUSTER" --service "${PROJECT_NAME}-${ENVIRONMENT}-worker" --force-new-deployment

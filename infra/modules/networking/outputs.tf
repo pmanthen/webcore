@@ -17,3 +17,7 @@ output "private_subnet_ids" {
 output "internet_gateway_id" {
   value = aws_internet_gateway.main.id
 }
+
+output "private_route_table_ids" {
+  value = aws_route_table.private[*].id
+}
