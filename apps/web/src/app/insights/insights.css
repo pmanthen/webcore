@@ -1,0 +1,20 @@
+.insight-shell {
+  --insight-paper: #f5f3ee;
+  --insight-ink: #11141a;
+  --insight-muted: #545861;
+  --insight-line: color-mix(in srgb, #11141a 14%, transparent);
+  --insight-accent: #103cb5;
+  min-height: 100vh;
+  background: var(--insight-paper);
+  color: var(--insight-ink);
+  font-family: var(--font-body), ui-sans-serif, sans-serif;
+}
+
+.insight-kicker {
+  font-family: var(--font-insight-mono), ui-monospace, monospace;
+}
+
+.insight-shell a:focus-visible {
+  outline: 2px solid var(--insight-accent);
+  outline-offset: 3px;
+}
