@@ -1,4 +1,4 @@
-# Example variable values for local/staging foundation applies.
+# Example variable values for a staging deploy.
 # Copy to terraform.tfvars (gitignored) and adjust.
 
 aws_region   = "us-east-1"
@@ -7,8 +7,31 @@ environment  = "staging"
 
 vpc_cidr           = "10.20.0.0/16"
 availability_zones = ["us-east-1a", "us-east-1b"]
-enable_nat_gateway = false
 
-# Keep at 0 until real ECR images replace the busybox placeholders.
+# Required for private Fargate tasks to pull from ECR and reach OpenAI / Browserbase.
+enable_nat_gateway = true
+
+# Keep at 0 until CI has pushed images to ECR, then bump to 1+.
 web_desired_count    = 0
 worker_desired_count = 0
+
+web_image_tag    = "latest"
+worker_image_tag = "latest"
+
+db_instance_class    = "db.t4g.micro"
+db_allocated_storage = 20
+redis_node_type      = "cache.t4g.micro"
+
+# Optional HTTPS — paste an ACM certificate ARN in the same region.
+acm_certificate_arn = ""
+
+# Optional app secrets (also editable later in Secrets Manager).
+# auth_github_id     = ""
+# auth_github_secret = ""
+# openai_api_key     = ""
+
+ux_evaluation_mode = "mock"
+stagehand_env      = "BROWSERBASE"
+
+# Non-prod convenience: allow `terraform destroy` to wipe the artifacts bucket.
+artifacts_force_destroy = true

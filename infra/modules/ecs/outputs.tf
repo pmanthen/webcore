@@ -29,3 +29,19 @@ output "ecs_execution_role_arn" {
 output "ecs_task_role_arn" {
   value = aws_iam_role.ecs_task.arn
 }
+
+output "web_task_definition_arn" {
+  value = aws_ecs_task_definition.web.arn
+}
+
+output "worker_task_definition_arn" {
+  value = aws_ecs_task_definition.worker.arn
+}
+
+output "migrate_task_definition_arn" {
+  value = aws_ecs_task_definition.migrate.arn
+}
+
+output "migrate_task_definition_family" {
+  value = aws_ecs_task_definition.migrate.family
+}
